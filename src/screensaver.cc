@@ -5,7 +5,14 @@
 #include <QApplication>
 #include <QWidget>
 #include <QLabel>
+#include <QtGlobal>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+#include <QRandomGenerator>
+#define NS_RAND(n) ((int)QRandomGenerator::global()->bounded((quint32)(n)))
+#else
 #include <QDesktopWidget>
+#define NS_RAND(n) (qrand() % (n))
+#endif
 #include <QScreen>
 #include <QDir>
 #include <QTime>
@@ -95,7 +102,9 @@ void save_settings(QSettings &settings) {
 
 int ns_init() {
     // Only seed qsrand() once
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     qsrand(QTime::currentTime().msec());
+#endif
 
     // Setup folder structure
     bool has_wallpaper_dir = QDir("/mnt/onboard/.adds/screensaver/wallpaper").exists();
@@ -205,7 +214,7 @@ QString pick_random_file(QDir dir, QStringList filters) {
         return "";
     }
 
-    int idx = qrand() % files.size();
+    int idx = NS_RAND(files.size());
     return dir.filePath(files.at(idx));
 }
 
@@ -257,7 +266,7 @@ QImage glitch_image(const QImage& source, int iterations, int quality = 90) {
     }
 
     for (int i = 0; i < iterations; ++i) {
-        int glitch_index = scan_start + (qrand() % safe_range);
+        int glitch_index = scan_start + NS_RAND(safe_range);
         ba.replace(glitch_index, noise_length, noise);
     }
 
@@ -365,7 +374,9 @@ void before_handle(N3PowerWorkflowManager* self) {
     QString overlay_file;
     QString wallpaper_file;
 
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     QDesktopWidget* desktop_widget = QApplication::desktop();
+#endif
     QScreen* screen = QGuiApplication::primaryScreen();
     QSize screen_size = screen->size();
 
@@ -444,7 +455,11 @@ void before_handle(N3PowerWorkflowManager* self) {
         // Take screenshot of the current screen if reading
         QRect geometry = current_view->geometry();
         screenshot_pixmap = screen->grabWindow(
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+            0, // whole screen (QDesktopWidget removed in Qt6)
+#else
             desktop_widget->winId(),
+#endif
             geometry.left(),
             geometry.top(),
             geometry.width(),
